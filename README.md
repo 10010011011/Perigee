@@ -9,7 +9,7 @@ You need [Bun](https://bun.sh) installed to run the project locally. The game ca
 **On your phone (hosted link, recommended):**
 
 1. Go to [vercel.com/new](https://vercel.com/new) and sign in with GitHub.
-2. Import the **Perigee** repository and click **Deploy**. Vercel detects Next.js and `bun.lock` on its own.
+2. Import the **Perigee** repository and click **Deploy**. Vercel detects Next.js on its own.
 3. Open the link Vercel gives you. Every push to `main` updates it, and each branch or pull request gets its own preview link.
 
 **On your computer (fastest for iterating):**
