@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: var(--font-chakra), 'Chakra Petch', system-ui, sans-serif;
+    --font-body: var(--font-jakarta), 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: var(--font-jetbrains), 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #020306;
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    touch-action: none;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-text-shadow {
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.88), 0 0 14px rgba(0, 0, 0, 0.58);
+}
+
+@keyframes kagomiteStaticShift {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 0 120px;
+  }
+}
+
+.kagomite-static-overlay {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(245, 158, 11, 0.08) 0px,
+    rgba(245, 158, 11, 0.08) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  animation: kagomiteStaticShift 0.9s linear infinite;
+}

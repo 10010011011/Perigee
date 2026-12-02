@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aetheris-Class Orbital Ring Cruiser — 3D Three.js</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #04060c;
+      --panel: rgba(11, 15, 26, 0.88);
+      --border: rgba(167, 139, 250, 0.28);
+      --accent: #a78bfa;
+      --accent-bright: #ddd6fe;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 48%, #0b1120 0%, #03050a 72%);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      touch-action: none;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    .hud-top {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.2s ease;
+    }
+    .card {
+      pointer-events: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 11px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+    .title-block h1 {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+    .title-block p {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+    .stats-block {
+      display: flex;
+      gap: 11px;
+      align-items: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+    .stat-val {
+      font-weight: 600;
+      color: var(--accent-bright);
+      font-size: 11px;
+    }
+    .stat-lbl {
+      color: var(--muted);
+      font-size: 8.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .hud-bottom {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+      z-index: 10;
+      max-width: calc(100vw - 88px);
+      overflow-x: auto;
+      scrollbar-width: none;
+      transition: opacity 0.2s ease;
+    }
+    .hud-bottom::-webkit-scrollbar { display: none; }
+    .divider {
+      width: 1px;
+      height: 16px;
+      background: rgba(148, 163, 184, 0.24);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 5px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .btn.active {
+      color: #0e091b;
+      background: var(--accent-bright);
+      font-weight: 600;
+    }
+    .hud-toggle {
+      position: fixed;
+      bottom: 12px;
+      right: 10px;
+      z-index: 20;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 10.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .hud-toggle:hover { color: var(--text); border-color: var(--accent); }
+    body.hud-hidden .hud-top,
+    body.hud-hidden .hud-bottom {
+      opacity: 0;
+      pointer-events: none;
+    }
+    @media (max-width: 640px) {
+      .title-block p { display: none; }
+      .hud-bottom {
+        left: 10px;
+        transform: none;
+        max-width: calc(100vw - 88px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="hud-top">
+    <div class="card title-block">
+      <h1>Aetheris-Class Ring Cruiser</h1>
+      <p>Drag to orbit &middot; Scroll / pinch to zoom &middot; Right-drag to pan</p>
+    </div>
+    <div class="card stats-block">
+      <div class="stat"><span class="stat-val" id="fps-val">60</span><span class="stat-lbl">FPS</span></div>
+      <div class="stat"><span class="stat-val" id="draw-val">0</span><span class="stat-lbl">Draws</span></div>
+      <div class="stat"><span class="stat-val" id="tri-val">0</span><span class="stat-lbl">Tris</span></div>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <button class="btn active" id="view-hero">Hero</button>
+    <button class="btn" id="view-bow">Bow Dish</button>
+    <button class="btn" id="view-aft">Aft Core</button>
+    <button class="btn" id="view-side">Profile</button>
+    <span class="divider"></span>
+    <button class="btn active" id="btn-orbit">Auto-Orbit</button>
+    <button class="btn active" id="btn-spin">Spin Rings</button>
+    <button class="btn" id="btn-light">Light: Orbital</button>
+  </div>
+
+  <button class="hud-toggle" id="btn-hud">Hide UI</button>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const container = document.getElementById('canvas-container');
+      const fpsEl = document.getElementById('fps-val');
+      const drawEl = document.getElementById('draw-val');
+      const triEl = document.getElementById('tri-val');
+
+      const viewHero = document.getElementById('view-hero');
+      const viewBow = document.getElementById('view-bow');
+      const viewAft = document.getElementById('view-aft');
+      const viewSide = document.getElementById('view-side');
+      const viewBtns = [viewHero, viewBow, viewAft, viewSide];
+
+      const btnOrbit = document.getElementById('btn-orbit');
+      const btnSpin = document.getElementById('btn-spin');
+      const btnLight = document.getElementById('btn-light');
+      const btnHud = document.getElementById('btn-hud');
+
+      // =========================================================
+      // 1. RENDERER (Ultra-Lean Mobile TBDR Pipeline)
+      // =========================================================
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const renderer = new THREE.WebGLRenderer({
+        antialias: !isMobile,
+        alpha: true,
+        powerPreference: 'high-performance',
+        stencil: false,
+        preserveDrawingBuffer: false
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.96;
+      renderer.shadowMap.enabled = false;
+      container.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.5, 300);
+
+      // =========================================================
+      // 2. CALIBRATED ORBITAL LIGHTING RIG
+      // =========================================================
+      const hemiLight = new THREE.HemisphereLight(0xa8c2e0, 0x1a1033, 0.48);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfff6e8, 1.35);
+      sunLight.position.set(34, 28, 22);
+      scene.add(sunLight);
+
+      const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.58);
+      rimLight.position.set(-30, -18, -24);
+      scene.add(rimLight);
+
+      const violetFill = new THREE.DirectionalLight(0x8b5cf6, 0.34);
+      violetFill.position.set(8, -26, 18);
+      scene.add(violetFill);
+
+      // =========================================================
+      // 3. RECURSIVE BSP HULL PANELING & RING PATTERN TEXTURES
+      // =========================================================
+      const aniso = isMobile ? 1 : 4;
+
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // Varied multi-scale BSP hull plating with subtle purple accent tiles, louvers, hatches & weathering
+      function makeBSPHullTexture(seed, purpleChance) {
+        const S = 512;
+        const c = document.createElement('canvas');
+        c.width = c.height = S;
+        const g = c.getContext('2d');
+        const rnd = mulberry32(seed);
+
+        g.fillStyle = '#c4c7ce';
+        g.fillRect(0, 0, S, S);
+
+        function drawPanel(x, y, w, h) {
+          const r = rnd();
+          if (r < purpleChance) {
+            g.fillStyle = `hsl(268, ${28 + rnd() * 12}%, ${36 + rnd() * 12}%)`;
+          } else if (r < purpleChance + 0.06) {
+            const v = 128 + rnd() * 24;
+            g.fillStyle = `rgb(${v},${v},${v + 8})`;
+          } else {
+            const v = 188 + rnd() * 32;
+            g.fillStyle = `rgb(${v - 2},${v},${v + 5})`;
+          }
+          g.fillRect(x, y, w, h);
+
+          // Crisp baked bevels
+          g.lineWidth = 1.2;
+          g.strokeStyle = 'rgba(255,255,255,0.34)';
+          g.beginPath();
+          g.moveTo(x + 1.5, y + h - 1.5);
+          g.lineTo(x + 1.5, y + 1.5);
+          g.lineTo(x + w - 1.5, y + 1.5);
+          g.stroke();
+
+          g.strokeStyle = 'rgba(22,24,38,0.42)';
+          g.beginPath();
+          g.moveTo(x + w - 1.5, y + 2);
+          g.lineTo(x + w - 1.5, y + h - 1.5);
+          g.lineTo(x + 2, y + h - 1.5);
+          g.stroke();
+
+          // Dark structural seam
+          g.lineWidth = 1.5;
+          g.strokeStyle = 'rgba(28,30,44,0.75)';
+          g.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
+
+          // Micro-details (recessed hatch, vent louvers, tiny status light)
+          const d = rnd();
+          if (d < 0.28 && w > 30 && h > 30) {
+            g.fillStyle = 'rgba(38,42,58,0.22)';
+            g.fillRect(x + w * 0.16, y + h * 0.2, w * 0.46, h * 0.34);
+            g.lineWidth = 1;
+            g.strokeStyle = 'rgba(25,27,42,0.65)';
+            g.strokeRect(x + w * 0.16, y + h * 0.2, w * 0.46, h * 0.34);
+          } else if (d < 0.44 && w > 30 && h > 24) {
+            g.fillStyle = 'rgba(25,27,40,0.52)';
+            const n = 3 + Math.floor(rnd() * 3);
+            for (let i = 0; i < n; i++) {
+              g.fillRect(x + w * 0.2, y + h * 0.24 + i * 4.5, w * 0.5, 1.5);
+            }
+          } else if (d < 0.52) {
+            g.fillStyle = rnd() < 0.68 ? '#ffe2a8' : '#a9dcff';
+            g.fillRect(x + w * 0.7, y + h * 0.7, 5, 2.5);
+          }
+        }
+
+        function split(x, y, w, h, d) {
+          const minS = 36;
+          const cw = w > minS * 2;
+          const ch = h > minS * 2;
+          if ((cw || ch) && (d < 2 || rnd() < 0.72)) {
+            const vertical = cw && (!ch || (w > h ? rnd() < 0.75 : rnd() < 0.25));
+            if (vertical) {
+              const a = Math.round((w * (0.35 + rnd() * 0.3)) / 4) * 4;
+              split(x, y, a, h, d + 1);
+              split(x + a, y, w - a, h, d + 1);
+            } else {
+              const a = Math.round((h * (0.35 + rnd() * 0.3)) / 4) * 4;
+              split(x, y, w, a, d + 1);
+              split(x, y + a, w, h - a, d + 1);
+            }
+            return;
+          }
+          drawPanel(x, y, w, h);
+        }
+
+        split(0, 0, S, S, 0);
+
+        // Subtle weathering streaks
+        for (let i = 0; i < 42; i++) {
+          const x = rnd() * S;
+          const y = rnd() * S;
+          const len = 24 + rnd() * 90;
+          const grad = g.createLinearGradient(0, y, 0, y + len);
+          grad.addColorStop(0, 'rgba(20,20,32,0)');
+          grad.addColorStop(0.35, 'rgba(20,20,32,0.09)');
+          grad.addColorStop(1, 'rgba(20,20,32,0)');
+          g.fillStyle = grad;
+          g.fillRect(x, y, 1 + rnd() * 2, len);
+        }
+
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.encoding = THREE.sRGBEncoding;
+        t.anisotropy = aniso;
+        return t;
+      }
+
+      function makeTrenchTexture() {
+        const w = 256, h = 64;
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        const rnd = mulberry32(5);
+
+        ctx.fillStyle = '#141124';
+        ctx.fillRect(0, 0, w, h);
+
+        const cols = 16;
+        const cw = w / cols;
+        const winColors = ['#e9d5ff', '#ffe6b0', '#cfe8ff', '#c4b5fd'];
+        for (let i = 0; i < cols; i++) {
+          ctx.fillStyle = '#241f3d';
+          ctx.fillRect(i * cw, 0, 2.5, h);
+          ctx.fillStyle = '#58389c';
+          ctx.fillRect(i * cw + 2.5, 6, cw - 2.5, 5);
+          ctx.fillRect(i * cw + 2.5, h - 11, cw - 2.5, 5);
+          const lit = rnd() < 0.72;
+          ctx.fillStyle = lit ? winColors[Math.floor(rnd() * winColors.length)] : '#2a1d4a';
+          ctx.fillRect(i * cw + 4, 20, cw - 6, 24);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(8, 1);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.anisotropy = aniso;
+        return tex;
+      }
+
+      function makeSolarTexture() {
+        const w = 256, h = 256;
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = '#091326';
+        ctx.fillRect(0, 0, w, h);
+
+        const cols = 8, rows = 16;
+        const cw = w / cols, ch = h / rows;
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            ctx.fillStyle = (x + y) % 2 === 0 ? '#162f5c' : '#102447';
+            ctx.fillRect(x * cw + 1.5, y * ch + 1.5, cw - 3, ch - 3);
+            ctx.fillStyle = 'rgba(186, 210, 240, 0.42)';
+            ctx.fillRect(x * cw + cw * 0.48, y * ch + 1.5, 1, ch - 3);
+          }
+        }
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, w - 2, h - 2);
+        ctx.beginPath();
+        ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
+        ctx.stroke();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.anisotropy = aniso;
+        return tex;
+      }
+
+      function makeDishTexture() {
+        const S = 256;
+        const c = document.createElement('canvas');
+        c.width = c.height = S;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#b8c3d1';
+        ctx.fillRect(0, 0, S, S);
+
+        for (let y = 0; y < S; y += 16) {
+          ctx.fillStyle = 'rgba(30, 41, 59, 0.34)';
+          ctx.fillRect(0, y, S, 1.5);
+        }
+        for (let x = 0; x < S; x += 12) {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.44)';
+          ctx.fillRect(x, 0, 1.5, S);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.encoding = THREE.sRGBEncoding;
+        tex.anisotropy = aniso;
+        return tex;
+      }
+
+      const hullBSPMap = makeBSPHullTexture(11, 0.085);
+      const hullCleanBSPMap = makeBSPHullTexture(23, 0.03);
+      const trenchTex = makeTrenchTexture();
+      const solarTex = makeSolarTexture();
+      const dishTex = makeDishTexture();
+
+      // =========================================================
+      // 4. ULTRA-FAST PHONG MATERIALS (~65% Less Fragment ALU than GGX PBR)
+      // =========================================================
+      const matWhiteHull = new THREE.MeshPhongMaterial({
+        color: 0xe2e6ee,
+        map: hullBSPMap,
+        specular: 0x334155,
+        shininess: 32
+      });
+
+      const matWhiteClean = new THREE.MeshPhongMaterial({
+        color: 0xe2e6ee,
+        map: hullCleanBSPMap,
+        specular: 0x334155,
+        shininess: 34
+      });
+
+      const matVioletArmor = new THREE.MeshPhongMaterial({
+        color: 0x6242a8,
+        map: hullCleanBSPMap,
+        specular: 0x7c5cc9,
+        shininess: 48
+      });
+
+      const matDarkHull = new THREE.MeshPhongMaterial({
+        color: 0x262e3d,
+        map: hullCleanBSPMap,
+        specular: 0x475569,
+        shininess: 28
+      });
+
+      const matTitanium = new THREE.MeshPhongMaterial({
+        color: 0x8e9bad,
+        specular: 0x94a3b8,
+        shininess: 60
+      });
+
+      const matSolar = new THREE.MeshPhongMaterial({
+        color: 0xa5c8ff,
+        map: solarTex,
+        specular: 0x60a5fa,
+        shininess: 75
+      });
+
+      const matDish = new THREE.MeshPhongMaterial({
+        color: 0xc5cfd9,
+        map: dishTex,
+        specular: 0x64748b,
+        shininess: 46,
+        side: THREE.DoubleSide
+      });
+
+      const matGlowWhite = new THREE.MeshBasicMaterial({ color: 0xeef2ff });
+      const matGlowTrench = new THREE.MeshBasicMaterial({ color: 0xd8c8ff, map: trenchTex });
+      const matCoreGlow = new THREE.MeshBasicMaterial({ color: 0x9f7aea });
+
+      // =========================================================
+      // 5. STATIC GEOMETRY BATCHER (21 Draws Total!)
+      // =========================================================
+      const _tmpObj = new THREE.Object3D();
+
+      function mergeGeoList(geos) {
+        let totalVerts = 0;
+        const normalized = [];
+        for (let i = 0; i < geos.length; i++) {
+          const g = geos[i].index ? geos[i].toNonIndexed() : geos[i];
+          if (!g.attributes.normal) g.computeVertexNormals();
+          totalVerts += g.attributes.position.count;
+          normalized.push(g);
+        }
+
+        const pos = new Float32Array(totalVerts * 3);
+        const norm = new Float32Array(totalVerts * 3);
+        const uv = new Float32Array(totalVerts * 2);
+        let offset3 = 0, offset2 = 0;
+
+        for (let i = 0; i < normalized.length; i++) {
+          const g = normalized[i];
+          const pArr = g.attributes.position.array;
+          const nArr = g.attributes.normal.array;
+          pos.set(pArr, offset3);
+          norm.set(nArr, offset3);
+          if (g.attributes.uv) {
+            uv.set(g.attributes.uv.array, offset2);
+          }
+          offset3 += pArr.length;
+          offset2 += (pArr.length / 3) * 2;
+          g.dispose();
+        }
+
+        const merged = new THREE.BufferGeometry();
+        merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        merged.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+        merged.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        return merged;
+      }
+
+      function createBatchCollector() {
+        const buckets = new Map();
+        return {
+          add(baseGeo, material, transforms) {
+            if (!buckets.has(material)) buckets.set(material, []);
+            const arr = buckets.get(material);
+            if (!transforms) {
+              arr.push(baseGeo.clone());
+            } else {
+              for (let i = 0; i < transforms.length; i++) {
+                const t = transforms[i];
+                _tmpObj.position.set(t.px || 0, t.py || 0, t.pz || 0);
+                _tmpObj.rotation.set(t.rx || 0, t.ry || 0, t.rz || 0);
+                _tmpObj.scale.set(t.sx || 1, t.sy || 1, t.sz || 1);
+                _tmpObj.updateMatrix();
+                const g = baseGeo.clone();
+                g.applyMatrix4(_tmpObj.matrix);
+                arr.push(g);
+              }
+            }
+            baseGeo.dispose();
+          },
+          buildInto(targetGroup) {
+            buckets.forEach((geos, mat) => {
+              const mesh = new THREE.Mesh(mergeGeoList(geos), mat);
+              mesh.matrixAutoUpdate = false;
+              mesh.updateMatrix();
+              targetGroup.add(mesh);
+            });
+          }
+        };
+      }
+
+      // =========================================================
+      // 6. FULL 3-RING SPACESHIP CONSTRUCTION (Our Silhouette + Cool Ring Pattern)
+      // =========================================================
+      const ship = new THREE.Group();
+      scene.add(ship);
+
+      // --- A. ALL STATIC SHIP PARTS MERGED BY MATERIAL ---
+      const staticBatch = createBatchCollector();
+
+      // Midship Violet Drum
+      const midDrumGeo = new THREE.LatheGeometry([
+        new THREE.Vector2(4.45, -3.6),
+        new THREE.Vector2(4.85, -3.1),
+        new THREE.Vector2(4.85, 3.1),
+        new THREE.Vector2(4.45, 3.6)
+      ], 28);
+      midDrumGeo.rotateX(Math.PI / 2);
+      staticBatch.add(midDrumGeo, matVioletArmor);
+
+      // 3 Stepped White Collars
+      const collarGeo = new THREE.CylinderGeometry(5.05, 5.05, 0.55, 28);
+      collarGeo.rotateX(Math.PI / 2);
+      staticBatch.add(collarGeo, matWhiteClean, [{ pz: -3.2 }, { pz: 0.0 }, { pz: 3.2 }]);
+
+      // 8 Symmetric Buttresses + 16 Windows
+      const buttressList = [], drumWinList = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+        buttressList.push({ px: Math.cos(a) * 4.88, py: Math.sin(a) * 4.88, pz: 0, rz: a + Math.PI / 2 });
+        drumWinList.push({ px: Math.cos(a) * 5.24, py: Math.sin(a) * 5.24, pz: 1.5, rz: a + Math.PI / 2 });
+        drumWinList.push({ px: Math.cos(a) * 5.24, py: Math.sin(a) * 5.24, pz: -1.5, rz: a + Math.PI / 2 });
+      }
+      staticBatch.add(new THREE.BoxGeometry(1.25, 0.7, 5.6), matWhiteHull, buttressList);
+      staticBatch.add(new THREE.BoxGeometry(0.65, 0.1, 1.35), matGlowWhite, drumWinList);
+
+      // Aft Hollow Terraced Bay
+      const aftBayGeo = new THREE.LatheGeometry([
+        new THREE.Vector2(2.8, -3.6),
+        new THREE.Vector2(4.45, -3.6),
+        new THREE.Vector2(4.7, -4.4),
+        new THREE.Vector2(4.7, -8.8),
+        new THREE.Vector2(4.45, -9.5),
+        new THREE.Vector2(4.45, -12.8),
+        new THREE.Vector2(4.15, -14.2),
+        new THREE.Vector2(3.35, -14.2),
+        new THREE.Vector2(3.15, -13.3),
+        new THREE.Vector2(3.05, -5.2),
+        new THREE.Vector2(2.4, -4.4),
+        new THREE.Vector2(0.0, -4.4)
+      ], 28);
+      aftBayGeo.rotateX(Math.PI / 2);
+      staticBatch.add(aftBayGeo, matWhiteHull);
+
+      staticBatch.add(new THREE.TorusGeometry(4.72, 0.085, 4, 32), matGlowWhite, [
+        { pz: -5.4 }, { pz: -7.2 }, { pz: -10.8, sx: 0.945, sy: 0.945 }, { pz: -12.4, sx: 0.945, sy: 0.945 }
+      ]);
+      staticBatch.add(new THREE.TorusGeometry(4.52, 0.14, 5, 28), matVioletArmor, [
+        { pz: -9.2 }, { pz: -13.6, sx: 0.93, sy: 0.93 }
+      ]);
+      staticBatch.add(new THREE.TorusGeometry(3.08, 0.1, 4, 24), matDarkHull, [
+        { pz: -6.2 }, { pz: -8.0 }, { pz: -9.8 }, { pz: -11.6 }, { pz: -13.0 }
+      ]);
+
+      const bayRibs = [];
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        bayRibs.push({ px: Math.cos(a) * 3.02, py: Math.sin(a) * 3.02, pz: -9.2, rz: a });
+      }
+      staticBatch.add(new THREE.BoxGeometry(0.22, 0.36, 8.6), matDarkHull, bayRibs);
+      staticBatch.add(new THREE.CircleGeometry(2.35, 20), matCoreGlow, [{ pz: -4.45, ry: Math.PI }]);
+
+      // Forward Command Cluster, Truss Mast & Parabolic Dish
+      const bowCapGeo = new THREE.CylinderGeometry(2.4, 4.45, 2.2, 24);
+      bowCapGeo.rotateX(Math.PI / 2);
+      staticBatch.add(bowCapGeo, matWhiteClean, [{ pz: 4.7 }]);
+
+      const bowCoreGeo = new THREE.CylinderGeometry(1.55, 1.85, 5.2, 16);
+      bowCoreGeo.rotateX(Math.PI / 2);
+      staticBatch.add(bowCoreGeo, matVioletArmor, [{ pz: 7.4 }]);
+
+      const modList = [], modCapList = [];
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        const r = 1.72;
+        modList.push({ px: Math.cos(a) * r, py: Math.sin(a) * r, pz: 7.4, rz: a });
+        modCapList.push({ px: Math.cos(a) * r, py: Math.sin(a) * r, pz: 9.9, rz: a });
+      }
+      staticBatch.add(new THREE.BoxGeometry(1.65, 1.55, 5.6), matWhiteHull, modList);
+      staticBatch.add(new THREE.BoxGeometry(1.72, 1.62, 0.38), matDarkHull, modCapList);
+
+      const mastStart = 9.5, mastLen = 9.8, mastR = 0.72;
+      const railGeo = new THREE.CylinderGeometry(0.08, 0.08, mastLen, 5);
+      railGeo.rotateX(Math.PI / 2);
+      const railList = [];
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        railList.push({ px: Math.cos(a) * mastR, py: Math.sin(a) * mastR, pz: mastStart + mastLen * 0.5 });
+      }
+      staticBatch.add(railGeo, matTitanium, railList);
+
+      const mastRings = [], diagList = [];
+      const bayCount = 7, bayStep = mastLen / bayCount;
+      for (let b = 0; b <= bayCount; b++) {
+        const z = mastStart + b * bayStep;
+        mastRings.push({ pz: z, rz: Math.PI / 4 });
+        if (b < bayCount) {
+          const zMid = z + bayStep * 0.5;
+          const halfW = mastR * Math.SQRT1_2;
+          diagList.push({ px: 0, py: halfW, pz: zMid, ry: 0.62 });
+          diagList.push({ px: 0, py: -halfW, pz: zMid, ry: -0.62 });
+          diagList.push({ px: halfW, py: 0, pz: zMid, rx: 0.62 });
+          diagList.push({ px: -halfW, py: 0, pz: zMid, rx: -0.62 });
+        }
+      }
+      staticBatch.add(new THREE.TorusGeometry(mastR, 0.05, 4, 4), matDarkHull, mastRings);
+      staticBatch.add(new THREE.BoxGeometry(0.06, 0.06, 1.72), matTitanium, diagList);
+
+      const dishPts = [];
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8;
+        dishPts.push(new THREE.Vector2(0.35 + t * 3.85, t * t * 1.25));
+      }
+      const dishGeo = new THREE.LatheGeometry(dishPts, 28);
+      dishGeo.rotateX(Math.PI / 2);
+      staticBatch.add(dishGeo, matDish, [{ pz: 19.3 }]);
+      staticBatch.add(new THREE.TorusGeometry(4.2, 0.1, 5, 28), matDarkHull, [{ pz: 20.55 }]);
+
+      const dishHubGeo = new THREE.CylinderGeometry(0.42, 0.62, 0.9, 12);
+      dishHubGeo.rotateX(Math.PI / 2);
+      staticBatch.add(dishHubGeo, matVioletArmor, [{ pz: 19.7 }]);
+
+      const feedGeo = new THREE.CylinderGeometry(0.18, 0.28, 0.7, 10);
+      feedGeo.rotateX(Math.PI / 2);
+      staticBatch.add(feedGeo, matWhiteClean, [{ pz: 21.85 }]);
+
+      const tripodList = [];
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2;
+        tripodList.push({ px: Math.cos(a) * 1.4, py: Math.sin(a) * 1.4, pz: 20.85, rx: Math.sin(a) * 0.58, ry: -Math.cos(a) * 0.58 });
+      }
+      staticBatch.add(new THREE.CylinderGeometry(0.04, 0.04, 2.85, 5), matTitanium, tripodList);
+
+      // 4 Symmetrical Solar Array Wings
+      const boomLen = 13.5;
+      const boomList = [], panelList = [];
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        const cosA = Math.cos(a), sinA = Math.sin(a);
+        const midR = 4.8 + boomLen * 0.5;
+        boomList.push({ px: cosA * midR, py: sinA * midR, pz: -4.2, rz: a });
+        const radii = [11.2, 15.6];
+        for (let rIdx = 0; rIdx < radii.length; rIdx++) {
+          const r = radii[rIdx];
+          panelList.push({ px: cosA * r, py: sinA * r, pz: -4.2 + 1.62, rz: a });
+          panelList.push({ px: cosA * r, py: sinA * r, pz: -4.2 - 1.62, rz: a });
+        }
+      }
+      staticBatch.add(new THREE.BoxGeometry(boomLen, 0.32, 0.32), matTitanium, boomList);
+      staticBatch.add(new THREE.BoxGeometry(3.8, 0.08, 2.65), matSolar, panelList);
+
+      staticBatch.buildInto(ship);
+
+      // --- B. 3 ROTATING CENTRIFUGE RINGS (With Claude-Inspired Alternating Ring Pattern!) ---
+      function buildBeveledRing(cfg) {
+        const {
+          radius, width, depth, segments, zPos,
+          spokeCount, innerR, bayCount, extendPylons
+        } = cfg;
+
+        const group = new THREE.Group();
+        group.position.z = zPos;
+        const ringBatch = createBatchCollector();
+
+        const hw = width * 0.5, hd = depth * 0.5;
+        const ch = Math.min(hw, hd) * 0.24;
+        const rIn = radius - hw, rOut = radius + hw;
+
+        // 1) Main continuous chamfered ring body with multi-scale BSP paneling
+        const ringGeo = new THREE.LatheGeometry([
+          new THREE.Vector2(rIn + ch, -hd),
+          new THREE.Vector2(rOut - ch, -hd),
+          new THREE.Vector2(rOut, -hd + ch),
+          new THREE.Vector2(rOut, hd - ch),
+          new THREE.Vector2(rOut - ch, hd),
+          new THREE.Vector2(rIn + ch, hd),
+          new THREE.Vector2(rIn, hd - ch),
+          new THREE.Vector2(rIn, -hd + ch),
+          new THREE.Vector2(rIn + ch, -hd)
+        ], segments);
+        ringGeo.rotateX(Math.PI / 2);
+        ringBatch.add(ringGeo, matWhiteHull);
+
+        // 2) Continuous concentric purple racing stripe flush on BOTH faces near outer edge
+        const outerBandGeo = new THREE.RingGeometry(rOut - width * 0.34, rOut - width * 0.20, segments);
+        ringBatch.add(outerBandGeo, matVioletArmor, [
+          { pz: hd + 0.018 },
+          { pz: -hd - 0.018, ry: Math.PI }
+        ]);
+
+        // 3) Segmented inner purple dash-blocks + crisp white bulkhead dividers + 4-slot alternating bays!
+        const ribList = [];
+        const innerDashList = [];
+        const slotWhiteWide = [];
+        const slotWhiteMed = [];
+        const slotWhiteTwin = [];
+        const slotPurpleWide = [];
+        const slotPurpleThin = [];
+
+        const stepA = (Math.PI * 2) / bayCount;
+        const arcLen = stepA * radius;
+
+        for (let j = 0; j < bayCount; j++) {
+          const aRib = j * stepA;
+          // Clean white radial bulkhead divider frame
+          ribList.push({ px: Math.cos(aRib) * radius, py: Math.sin(aRib) * radius, pz: 0, rz: aRib });
+
+          const aMid = (j + 0.5) * stepA;
+          const cosM = Math.cos(aMid), sinM = Math.sin(aMid);
+
+          // Segmented inner purple dash-bar on both faces
+          const rDash = rIn + width * 0.24;
+          innerDashList.push({ px: cosM * rDash, py: sinM * rDash, pz: hd + 0.02, rz: aMid });
+          innerDashList.push({ px: cosM * rDash, py: sinM * rDash, pz: -hd - 0.02, rz: aMid });
+
+          // Alternating 4-slot architectural bay pattern on both faces
+          const pattern = j % 4;
+          for (let s = -1; s <= 1; s += 2) {
+            if (pattern === 0) {
+              // Wide clean armored bay
+              slotWhiteWide.push({ px: cosM * radius, py: sinM * radius, pz: s * (hd + 0.08), rz: aMid });
+            } else if (pattern === 1) {
+              // Offset medium hull bay + outer purple accent module
+              const r1 = radius - width * 0.08;
+              const r2 = radius + width * 0.28;
+              slotWhiteMed.push({ px: cosM * r1, py: sinM * r1, pz: s * (hd + 0.11), rz: aMid });
+              slotPurpleThin.push({ px: cosM * r2, py: sinM * r2, pz: s * (hd + 0.06), rz: aMid });
+            } else if (pattern === 2) {
+              // Flush purple technical deck bay
+              slotPurpleWide.push({ px: cosM * (radius + width * 0.04), py: sinM * (radius + width * 0.04), pz: s * (hd + 0.06), rz: aMid });
+            } else {
+              // Twin parallel equipment bays
+              const rA = radius - width * 0.14;
+              const rB = radius + width * 0.18;
+              slotWhiteTwin.push({ px: cosM * rA, py: sinM * rA, pz: s * (hd + 0.13), rz: aMid });
+              slotWhiteTwin.push({ px: cosM * rB, py: sinM * rB, pz: s * (hd + 0.13), rz: aMid });
+            }
+          }
+        }
+
+        ringBatch.add(new THREE.BoxGeometry(width * 1.06, 0.28, depth * 1.08), matWhiteClean, ribList);
+        ringBatch.add(new THREE.BoxGeometry(width * 0.15, arcLen * 0.54, 0.05), matVioletArmor, innerDashList);
+
+        if (slotWhiteWide.length) ringBatch.add(new THREE.BoxGeometry(width * 0.56, arcLen * 0.66, 0.16), matWhiteClean, slotWhiteWide);
+        if (slotWhiteMed.length) ringBatch.add(new THREE.BoxGeometry(width * 0.36, arcLen * 0.54, 0.22), matWhiteClean, slotWhiteMed);
+        if (slotWhiteTwin.length) ringBatch.add(new THREE.BoxGeometry(width * 0.24, arcLen * 0.42, 0.26), matWhiteClean, slotWhiteTwin);
+        if (slotPurpleWide.length) ringBatch.add(new THREE.BoxGeometry(width * 0.42, arcLen * 0.68, 0.12), matVioletArmor, slotPurpleWide);
+        if (slotPurpleThin.length) ringBatch.add(new THREE.BoxGeometry(width * 0.18, arcLen * 0.48, 0.12), matVioletArmor, slotPurpleThin);
+
+        // 4) Recessed dark-violet glowing window gallery on inner canyon
+        ringBatch.add(new THREE.TorusGeometry(rIn - 0.04, depth * 0.22, 5, segments), matGlowTrench);
+
+        // 5) 4 Heavy armored spokes: recessed violet core + flat white ceramic armor caps
+        const spokeLen = rIn - innerR + 0.35;
+        const spokeMid = innerR + spokeLen * 0.5 - 0.15;
+        const spokeCores = [], spokeCaps = [];
+        for (let i = 0; i < spokeCount; i++) {
+          const a = (i / spokeCount) * Math.PI * 2;
+          spokeCores.push({ px: Math.cos(a) * spokeMid, py: Math.sin(a) * spokeMid, pz: 0, rz: a });
+          spokeCaps.push({ px: Math.cos(a) * spokeMid, py: Math.sin(a) * spokeMid, pz: depth * 0.24, rz: a });
+          spokeCaps.push({ px: Math.cos(a) * spokeMid, py: Math.sin(a) * spokeMid, pz: -depth * 0.24, rz: a });
+        }
+        ringBatch.add(new THREE.BoxGeometry(spokeLen, 0.96, depth * 0.54), matVioletArmor, spokeCores);
+        ringBatch.add(new THREE.BoxGeometry(spokeLen * 0.92, 1.2, depth * 0.18), matWhiteClean, spokeCaps);
+
+        if (extendPylons) {
+          const pylonLen = 4.2, pylonMid = rOut + pylonLen * 0.5 - 0.15;
+          const pCores = [], pCaps = [];
+          for (let i = 0; i < spokeCount; i++) {
+            const a = (i / spokeCount) * Math.PI * 2;
+            pCores.push({ px: Math.cos(a) * pylonMid, py: Math.sin(a) * pylonMid, pz: 0, rz: a });
+            pCaps.push({ px: Math.cos(a) * pylonMid, py: Math.sin(a) * pylonMid, pz: depth * 0.2, rz: a });
+            pCaps.push({ px: Math.cos(a) * pylonMid, py: Math.sin(a) * pylonMid, pz: -depth * 0.2, rz: a });
+          }
+          ringBatch.add(new THREE.BoxGeometry(pylonLen, 0.88, depth * 0.46), matVioletArmor, pCores);
+          ringBatch.add(new THREE.BoxGeometry(pylonLen * 0.9, 1.1, depth * 0.16), matWhiteClean, pCaps);
+        }
+
+        ringBatch.buildInto(group);
+        return group;
+      }
+
+      const primaryRing = buildBeveledRing({
+        radius: 13.8, width: 2.35, depth: 1.9, segments: 44,
+        zPos: 0.0, spokeCount: 4, innerR: 4.85, bayCount: 24, extendPylons: true
+      });
+      ship.add(primaryRing);
+
+      const forwardRing = buildBeveledRing({
+        radius: 7.4, width: 1.55, depth: 1.3, segments: 32,
+        zPos: 7.4, spokeCount: 4, innerR: 2.35, bayCount: 12, extendPylons: false
+      });
+      forwardRing.rotation.z = Math.PI / 4;
+      ship.add(forwardRing);
+
+      const aftRing = buildBeveledRing({
+        radius: 10.6, width: 1.9, depth: 1.55, segments: 36,
+        zPos: -8.2, spokeCount: 4, innerR: 4.65, bayCount: 16, extendPylons: false
+      });
+      aftRing.rotation.z = Math.PI / 4;
+      ship.add(aftRing);
+
+      // =========================================================
+      // 7. ZERO-GC DAMPED ORBIT / PAN / PINCH-ZOOM CAMERA
+      // =========================================================
+      const camState = {
+        target: new THREE.Vector3(0, 0, 1.0),
+        spherical: new THREE.Spherical(46, 1.12, 0.68),
+        goalTarget: new THREE.Vector3(0, 0, 1.0),
+        goalSpherical: new THREE.Spherical(46, 1.12, 0.68),
+        autoOrbit: true,
+        spinRings: true,
+        orbitalLight: true
+      };
+
+      const _panRight = new THREE.Vector3();
+      const _panUp = new THREE.Vector3();
+
+      function setCameraPreset(r, phi, theta, tz, activeBtn) {
+        camState.goalSpherical.set(r, phi, theta);
+        camState.goalTarget.set(0, 0, tz);
+        viewBtns.forEach((b) => b.classList.remove('active'));
+        if (activeBtn) activeBtn.classList.add('active');
+      }
+
+      viewHero.addEventListener('click', () => setCameraPreset(46, 1.12, 0.68, 1.0, viewHero));
+      viewBow.addEventListener('click', () => setCameraPreset(34, 0.92, 0.35, 8.5, viewBow));
+      viewAft.addEventListener('click', () => setCameraPreset(34, 1.28, 2.75, -6.5, viewAft));
+      viewSide.addEventListener('click', () => setCameraPreset(48, 1.57, 1.57, 1.5, viewSide));
+
+      let isDragging = false;
+      let dragMode = 'orbit';
+      let prevX = 0, prevY = 0;
+      let pinchDist = 0;
+
+      const dom = renderer.domElement;
+      dom.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      dom.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+        prevX = e.clientX;
+        prevY = e.clientY;
+        dom.setPointerCapture(e.pointerId);
+      });
+
+      dom.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        prevX = e.clientX;
+        prevY = e.clientY;
+
+        if (dragMode === 'orbit') {
+          camState.goalSpherical.theta -= dx * 0.006;
+          camState.goalSpherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, camState.goalSpherical.phi - dy * 0.006));
+        } else {
+          const panScale = camState.goalSpherical.radius * 0.0012;
+          _panRight.setFromMatrixColumn(camera.matrix, 0);
+          _panUp.setFromMatrixColumn(camera.matrix, 1);
+          camState.goalTarget.addScaledVector(_panRight, -dx * panScale);
+          camState.goalTarget.addScaledVector(_panUp, dy * panScale);
+        }
+      });
+
+      dom.addEventListener('pointerup', (e) => {
+        isDragging = false;
+        try { dom.releasePointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = 1 + e.deltaY * 0.0011;
+        camState.goalSpherical.radius = Math.max(12, Math.min(115, camState.goalSpherical.radius * factor));
+      }, { passive: false });
+
+      dom.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          isDragging = false;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          pinchDist = Math.hypot(dx, dy);
+        }
+      }, { passive: true });
+
+      dom.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          if (pinchDist > 0) {
+            const scale = pinchDist / dist;
+            camState.goalSpherical.radius = Math.max(12, Math.min(115, camState.goalSpherical.radius * scale));
+          }
+          pinchDist = dist;
+        }
+      }, { passive: true });
+
+      btnOrbit.addEventListener('click', () => {
+        camState.autoOrbit = !camState.autoOrbit;
+        btnOrbit.classList.toggle('active', camState.autoOrbit);
+      });
+
+      btnSpin.addEventListener('click', () => {
+        camState.spinRings = !camState.spinRings;
+        btnSpin.classList.toggle('active', camState.spinRings);
+      });
+
+      btnLight.addEventListener('click', () => {
+        camState.orbitalLight = !camState.orbitalLight;
+        if (camState.orbitalLight) {
+          sunLight.intensity = 1.35;
+          sunLight.color.setHex(0xfff6e8);
+          rimLight.intensity = 0.58;
+          hemiLight.intensity = 0.48;
+          btnLight.textContent = 'Light: Orbital';
+        } else {
+          sunLight.intensity = 0.98;
+          sunLight.color.setHex(0xe0e7ff);
+          rimLight.intensity = 0.9;
+          hemiLight.intensity = 0.72;
+          btnLight.textContent = 'Light: Studio';
+        }
+      });
+
+      btnHud.addEventListener('click', () => {
+        const hidden = document.body.classList.toggle('hud-hidden');
+        btnHud.textContent = hidden ? 'Show UI' : 'Hide UI';
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // =========================================================
+      // 8. RENDER LOOP
+      // =========================================================
+      let lastTime = performance.now();
+      let frameCount = 0;
+      let fpsTimer = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        if (camState.autoOrbit && !isDragging) {
+          camState.goalSpherical.theta += dt * 0.14;
+        }
+
+        if (camState.spinRings) {
+          primaryRing.rotation.z += dt * 0.16;
+          forwardRing.rotation.z -= dt * 0.24;
+          aftRing.rotation.z -= dt * 0.19;
+        }
+
+        const damp = 1 - Math.exp(-8 * dt);
+        camState.spherical.radius += (camState.goalSpherical.radius - camState.spherical.radius) * damp;
+        camState.spherical.phi += (camState.goalSpherical.phi - camState.spherical.phi) * damp;
+        camState.spherical.theta += (camState.goalSpherical.theta - camState.spherical.theta) * damp;
+        camState.target.lerp(camState.goalTarget, damp);
+
+        camera.position.setFromSpherical(camState.spherical).add(camState.target);
+        camera.lookAt(camState.target);
+
+        renderer.render(scene, camera);
+
+        frameCount++;
+        fpsTimer += dt;
+        if (fpsTimer >= 0.5) {
+          fpsEl.textContent = Math.round(frameCount / fpsTimer);
+          drawEl.textContent = renderer.info.render.calls;
+          triEl.textContent = (renderer.info.render.triangles / 1000).toFixed(1) + 'k';
+          frameCount = 0;
+          fpsTimer = 0;
+        }
+      }
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>

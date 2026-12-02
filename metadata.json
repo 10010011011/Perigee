@@ -1,0 +1,6 @@
+{
+  "name": "PERIGEE",
+  "description": "Open-world 3D black-hole space freelancer and orbital flight action game featuring Isogonal Aegis fields, close-range shield neutralization, orbital hubs, planetary barriers, and desert Kagomite storms.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

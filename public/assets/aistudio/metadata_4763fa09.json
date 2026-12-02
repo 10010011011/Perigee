@@ -1,0 +1,6 @@
+{
+  "name": "PERIGEE — Orbital & Atmospheric Flight",
+  "description": "Explore realistic alien worlds, plunge smoothly through dynamic atmospheres, skim colossal tidal waves, and open hexagonal jump portals across a black-hole star system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
